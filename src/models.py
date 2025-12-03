@@ -7,7 +7,9 @@ class LabResult:
     last_name: str
     loinc_num: str
     value: str
-    unit: str
+    unit: str | None
     valid_start: datetime
     transaction_time: datetime
     is_deleted: bool = False
+
+    long_common_name: str | None = None

@@ -10,9 +10,49 @@ def prompt_optional(prompt: str) -> Optional[str]:
     return s or None
 
 
+def startup_load_database() -> List[LabResult]:
+    """
+    Startup menu for selecting database file.
+    Returns the list of loaded records.
+    """
+    print("=" * 50)
+    print("=== Temporal Medical DB - Database Selection ===")
+    print("=" * 50)
+    print("\nSelect database loading option:")
+    print(" 1) Load default file (project_db_2025.xlsx)")
+    print(" 2) Load another file (enter path)")
+
+    while True:
+        choice = input("\nChoice (1/2): ").strip()
+
+        if choice == "1":
+            try:
+                db = load_database()
+                print(f"\n[OK] Loaded {len(db)} records from default file.\n")
+                return db
+            except FileNotFoundError as e:
+                print(f"\n[ERROR] {e}")
+                print("Try again or choose option 2 to enter a custom path.\n")
+
+        elif choice == "2":
+            path = input("Enter full path to Excel file: ").strip()
+            try:
+                db = load_database(path)
+                print(f"\n[OK] Loaded {len(db)} records from: {path}\n")
+                return db
+            except FileNotFoundError as e:
+                print(f"\n[ERROR] {e}")
+                print("Try again.\n")
+            except Exception as e:
+                print(f"\n[ERROR] Failed to load file: {e}")
+                print("Make sure the file is a valid Excel with the correct columns.\n")
+        else:
+            print("Invalid choice. Enter 1 or 2.")
+
+
 def run_retrieve_query(db: List[LabResult]):
     if db is None:
-        print("לא נטען בסיס נתונים עדיין. הריצי קודם LOAD.")
+        print("No database loaded yet.")
         return
 
     print("\n=== Retrieve query ===")
@@ -43,6 +83,8 @@ def run_retrieve_query(db: List[LabResult]):
         print("\nResult:")
         print(f"Patient: {result.first_name} {result.last_name}")
         print(f"LOINC:   {result.loinc_num}")
+        if result.long_common_name:
+            print(f"Test:    {result.long_common_name}")
         print(f"Value:   {result.value}")
         print(f"Unit:    {result.unit}")
         print(f"Valid:   {result.valid_start}")
@@ -51,7 +93,7 @@ def run_retrieve_query(db: List[LabResult]):
 
 def run_history_query(db: Optional[List[LabResult]]):
     if db is None:
-        print("לא נטען בסיס נתונים עדיין. הריצי קודם LOAD.")
+        print("No database loaded yet.")
         return
 
     print("\n=== History query ===")
@@ -93,7 +135,12 @@ def run_history_query(db: Optional[List[LabResult]]):
         print("\nNo history found for the given parameters.\n")
         return
 
-    print(f"\nFound {len(results)} records:\n")
+    print(f"\nFound {len(results)} records:")
+    if results and results[0].long_common_name:
+        print(f"Test: {results[0].long_common_name}\n")
+    else:
+        print()
+
     for r in results:
         print(
             f"{r.valid_start}  |  value={r.value} {r.unit}  |  txn={r.transaction_time}"
@@ -103,7 +150,7 @@ def run_history_query(db: Optional[List[LabResult]]):
 
 def run_update_query(db: Optional[List[LabResult]]):
     if db is None:
-        print("לא נטען בסיס נתונים עדיין. הריצי קודם LOAD.")
+        print("No database loaded yet.")
         return
 
     print("\n=== Update query ===")
@@ -154,7 +201,7 @@ def run_update_query(db: Optional[List[LabResult]]):
 
 def run_delete_query(db: Optional[List[LabResult]]):
     if db is None:
-        print("לא נטען בסיס נתונים עדיין. הריצי קודם LOAD.")
+        print("No database loaded yet.")
         return
 
     print("\n=== Delete query ===")
@@ -201,23 +248,43 @@ def run_delete_query(db: Optional[List[LabResult]]):
 
 
 def main():
+    # Step 1: Load database at startup
+    db = startup_load_database()
+
+    # Step 2: Main menu
     print("=== Temporal Medical DB ===")
-    db: Optional[List[LabResult]] = None
 
     while True:
         print("Menu:")
-        print(" 1) Load Excel database")
+        print(" 1) Load another database (add to existing)")
         print(" 2) Retrieve value")
         print(" 3) Retrieve history")
         print(" 4) Update value")
         print(" 5) Delete value")
-        print(" 6) Exit")
+        print(" 6) Show database stats")
+        print(" 7) Exit")
         choice = input("Choose option: ").strip()
 
         if choice == "1":
-            # path = input("Enter path to Excel file (e.g., data/project_db_2025.xlsx): ").strip()
-            db = load_database()
-            print(f"Loaded {len(db)} records.\n")
+            print("\nSelect loading type:")
+            print(" 1) Default file")
+            print(" 2) Another file (enter path)")
+            sub_choice = input("Choice: ").strip()
+
+            try:
+                if sub_choice == "1":
+                    new_records = load_database()
+                elif sub_choice == "2":
+                    path = input("Enter path to file: ").strip()
+                    new_records = load_database(path)
+                else:
+                    print("Invalid choice.\n")
+                    continue
+
+                db.extend(new_records)
+                print(f"[OK] Added {len(new_records)} records. Total: {len(db)} records.\n")
+            except Exception as e:
+                print(f"[ERROR] {e}\n")
 
         elif choice == "2":
             run_retrieve_query(db)
@@ -232,6 +299,14 @@ def main():
             run_delete_query(db)
 
         elif choice == "6":
+            print(f"\nDatabase Statistics:")
+            print(f"   Total records: {len(db)}")
+            patients = set((r.first_name, r.last_name) for r in db)
+            print(f"   Number of patients: {len(patients)}")
+            loincs = set(r.loinc_num for r in db)
+            print(f"   Number of test types: {len(loincs)}\n")
+
+        elif choice == "7":
             print("Bye!")
             break
 
