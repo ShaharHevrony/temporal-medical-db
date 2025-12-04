@@ -2,7 +2,6 @@ from datetime import datetime
 from typing import List, Optional, Tuple
 from models import LabResult
 
-
 from temporal_logic import (
     parse_date,
     combine_date_time,
@@ -12,14 +11,14 @@ from temporal_logic import (
 
 
 def retrieve_value(
-    records: List[LabResult],
-    first_name: str,
-    last_name: str,
-    loinc_num: str,
-    measure_date_str: str,
-    measure_time_str: Optional[str] = None,
-    view_date_str: Optional[str] = None,
-    view_time_str: Optional[str] = None,
+        records: List[LabResult],
+        first_name: str,
+        last_name: str,
+        loinc_num: str,
+        measure_date_str: str,
+        measure_time_str: Optional[str] = None,
+        view_date_str: Optional[str] = None,
+        view_time_str: Optional[str] = None,
 ) -> Optional[LabResult]:
     """
     Retrieve query:
@@ -33,8 +32,8 @@ def retrieve_value(
     relevant = [
         r for r in records
         if r.first_name == first_name
-        and r.last_name == last_name
-        and r.loinc_num == loinc_num
+           and r.last_name == last_name
+           and r.loinc_num == loinc_num
     ]
 
     if not relevant:
@@ -77,7 +76,7 @@ def retrieve_value(
     same_day = [
         r for r in relevant
         if r.valid_start.date() == day
-        and r.transaction_time <= viewpoint_dt
+           and r.transaction_time <= viewpoint_dt
     ]
 
     if not same_day:
@@ -111,83 +110,106 @@ def retrieve_value(
 
 
 def retrieve_history(
-    records: List[LabResult],
-    first_name: str,
-    last_name: str,
-    loinc_num: str,
-    from_date_str: Optional[str] = None,
-    from_time_str: Optional[str] = None,
-    to_date_str: Optional[str] = None,
-    to_time_str: Optional[str] = None,
-    view_date_str: Optional[str] = None,
-    view_time_str: Optional[str] = None,
+        records: List[LabResult],
+        first_name: str,
+        last_name: str,
+        loinc_num: str,
+        valid_date_str: Optional[str] = None,
+        valid_time_str: Optional[str] = None,
+        txn_from_date_str: Optional[str] = None,
+        txn_from_time_str: Optional[str] = None,
+        txn_to_date_str: Optional[str] = None,
+        txn_to_time_str: Optional[str] = None,
 ) -> List[LabResult]:
     """
-    Returns all history records of a test (patient + LOINC)
-    in a specific valid time range, as seen from a doctor's viewpoint (transaction time).
+    Returns history records of a test (patient + LOINC).
+
+    Parameters:
+    - valid_date_str, valid_time_str: The valid time (when measurement was taken)
+      If time not specified - returns all measurements of that day
+      If date not specified - returns all measurements (any valid time)
+
+    - txn_from/to: Transaction time range (when recorded in database)
+      If not specified - uses max range (1.1.1900 to now)
+
+    Logic:
+    - Shows only the LATEST version of each measurement (by transaction_time)
+    - Does NOT show deleted measurements
     """
 
-    # 1) Filter by patient + code
+    # 1) Filter by patient + LOINC code
     relevant = [
         r for r in records
         if r.first_name == first_name
-        and r.last_name == last_name
-        and r.loinc_num == loinc_num
+           and r.last_name == last_name
+           and r.loinc_num == loinc_num
     ]
 
     if not relevant:
         return []
 
-    # 2) Determine valid time range
-    # If from_date not specified -> 1/1/1900
-    if from_date_str is None or from_date_str.strip() == "":
-        from_dt = datetime(1900, 1, 1, 0, 0, 0)
-    else:
-        from_dt = make_datetime(from_date_str, from_time_str, default_to_end_of_day=False)
+    # 2) Filter by valid time (when measurement was taken)
+    if valid_date_str and valid_date_str.strip():
+        valid_day = parse_date(valid_date_str)
 
-    # If to_date not specified -> now
-    if to_date_str is None or to_date_str.strip() == "":
-        to_dt = datetime.now()
-    else:
-        to_dt = make_datetime(to_date_str, to_time_str, default_to_end_of_day=True)
+        if valid_time_str and valid_time_str.strip():
+            # Specific date + time: filter by exact valid_start
+            valid_dt = combine_date_time(valid_date_str, valid_time_str)
+            relevant = [r for r in relevant if r.valid_start == valid_dt]
+        else:
+            # Only date: filter by that day (any time)
+            relevant = [r for r in relevant if r.valid_start.date() == valid_day]
 
-    # Filter by valid_start in range
-    in_valid_range = [
-        r for r in relevant
-        if from_dt <= r.valid_start <= to_dt
-    ]
-
-    if not in_valid_range:
+    if not relevant:
         return []
 
-    # 3) Determine query time (from doctor's viewpoint)
-    if view_date_str and view_time_str:
-        viewpoint_dt = combine_date_time(view_date_str, view_time_str)
+    # 3) Determine transaction time range
+    if txn_from_date_str and txn_from_date_str.strip():
+        txn_from_dt = make_datetime(txn_from_date_str, txn_from_time_str, default_to_end_of_day=False)
     else:
-        viewpoint_dt = datetime.now()
+        txn_from_dt = datetime(1900, 1, 1, 0, 0, 0)
 
-    # Filter by transaction_time <= query time
-    visible_to_doctor = [
-        r for r in in_valid_range
-        if r.transaction_time <= viewpoint_dt
+    if txn_to_date_str and txn_to_date_str.strip():
+        txn_to_dt = make_datetime(txn_to_date_str, txn_to_time_str, default_to_end_of_day=True)
+    else:
+        txn_to_dt = datetime.now()
+
+    # Filter by transaction_time within range
+    in_txn_range = [
+        r for r in relevant
+        if txn_from_dt <= r.transaction_time <= txn_to_dt
     ]
 
-    # 4) Sort by valid_start then transaction_time (to display history nicely)
-    visible_to_doctor.sort(key=lambda r: (r.valid_start, r.transaction_time))
+    if not in_txn_range:
+        return []
 
-    return visible_to_doctor
+    # 4) For each unique valid_start, get only the LATEST version (by transaction_time)
+    #    and exclude deleted records
+    latest_per_valid_start: dict[datetime, LabResult] = {}
+
+    for r in sorted(in_txn_range, key=lambda x: x.transaction_time):
+        # Always update to get the latest version
+        latest_per_valid_start[r.valid_start] = r
+
+    # Filter out deleted records
+    results = [r for r in latest_per_valid_start.values() if not r.is_deleted]
+
+    # 5) Sort by valid_start
+    results.sort(key=lambda r: r.valid_start)
+
+    return results
 
 
 def update_value(
-    records: List[LabResult],
-    first_name: str,
-    last_name: str,
-    loinc_num: str,
-    measure_date_str: str,
-    measure_time_str: Optional[str],
-    new_value: str,
-    update_date_str: Optional[str] = None,
-    update_time_str: Optional[str] = None,
+        records: List[LabResult],
+        first_name: str,
+        last_name: str,
+        loinc_num: str,
+        measure_date_str: str,
+        measure_time_str: Optional[str],
+        new_value: str,
+        update_date_str: Optional[str] = None,
+        update_time_str: Optional[str] = None,
 ) -> Optional[Tuple[LabResult, LabResult]]:
     """
     Performs a bi-temporal update of a test value:
@@ -201,8 +223,8 @@ def update_value(
     relevant = [
         r for r in records
         if r.first_name == first_name
-        and r.last_name == last_name
-        and r.loinc_num == loinc_num
+           and r.last_name == last_name
+           and r.loinc_num == loinc_num
     ]
 
     if not relevant:
@@ -279,14 +301,14 @@ def update_value(
 
 
 def delete_value(
-    records: List[LabResult],
-    first_name: str,
-    last_name: str,
-    loinc_num: str,
-    measure_date_str: str,
-    measure_time_str: Optional[str],
-    delete_date_str: Optional[str] = None,
-    delete_time_str: Optional[str] = None,
+        records: List[LabResult],
+        first_name: str,
+        last_name: str,
+        loinc_num: str,
+        measure_date_str: str,
+        measure_time_str: Optional[str],
+        delete_date_str: Optional[str] = None,
+        delete_time_str: Optional[str] = None,
 ) -> Optional[Tuple[LabResult, LabResult]]:
     """
     Performs a bi-temporal delete:
@@ -300,8 +322,8 @@ def delete_value(
     relevant = [
         r for r in records
         if r.first_name == first_name
-        and r.last_name == last_name
-        and r.loinc_num == loinc_num
+           and r.last_name == last_name
+           and r.loinc_num == loinc_num
     ]
 
     if not relevant:

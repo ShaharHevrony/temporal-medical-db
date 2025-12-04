@@ -59,7 +59,14 @@ def run_retrieve_query(db: List[LabResult]):
     first_name = input("First name: ").strip()
     last_name = input("Last name: ").strip()
     loinc_num = input("LOINC-NUM: ").strip()
-    measure_date = input("Measurement date (dd/mm/yyyy): ").strip()
+
+    # Measurement date is required
+    measure_date = ""
+    while not measure_date:
+        measure_date = input("Measurement date (dd/mm/yyyy): ").strip()
+        if not measure_date:
+            print("Error: Measurement date is required.")
+
     measure_time = prompt_optional("Measurement time (HH:MM) or ENTER for 'last in that day': ")
     view_date = prompt_optional("Doctor view date (dd/mm/yyyy) or ENTER for 'now': ")
     view_time = None
@@ -101,34 +108,34 @@ def run_history_query(db: Optional[List[LabResult]]):
     last_name = input("Last name: ").strip()
     loinc_num = input("LOINC-NUM: ").strip()
 
-    print("\n-- Valid time range --")
-    from_date = prompt_optional("From date (dd/mm/yyyy) or ENTER for 01/01/1900: ")
-    from_time = None
-    if from_date:
-        from_time = prompt_optional("From time (HH:MM) or ENTER for start of day: ")
+    print("\n-- Valid time (when measurement was taken) --")
+    valid_date = prompt_optional("Measurement date (dd/mm/yyyy) or ENTER for all dates: ")
+    valid_time = None
+    if valid_date:
+        valid_time = prompt_optional("Measurement time (HH:MM) or ENTER for all times that day: ")
 
-    to_date = prompt_optional("To date (dd/mm/yyyy) or ENTER for 'now': ")
-    to_time = None
-    if to_date:
-        to_time = prompt_optional("To time (HH:MM) or ENTER for end of day: ")
+    print("\n-- Transaction time range (when recorded in database) --")
+    txn_from_date = prompt_optional("From date (dd/mm/yyyy) or ENTER for 01/01/1900: ")
+    txn_from_time = None
+    if txn_from_date:
+        txn_from_time = prompt_optional("From time (HH:MM) or ENTER for start of day: ")
 
-    print("\n-- Doctor viewpoint (transaction time) --")
-    view_date = prompt_optional("View date (dd/mm/yyyy) or ENTER for 'now': ")
-    view_time = None
-    if view_date:
-        view_time = prompt_optional("View time (HH:MM) or ENTER for 'now': ")
+    txn_to_date = prompt_optional("To date (dd/mm/yyyy) or ENTER for 'now': ")
+    txn_to_time = None
+    if txn_to_date:
+        txn_to_time = prompt_optional("To time (HH:MM) or ENTER for end of day: ")
 
     results = retrieve_history(
         db,
         first_name=first_name,
         last_name=last_name,
         loinc_num=loinc_num,
-        from_date_str=from_date,
-        from_time_str=from_time,
-        to_date_str=to_date,
-        to_time_str=to_time,
-        view_date_str=view_date,
-        view_time_str=view_time,
+        valid_date_str=valid_date,
+        valid_time_str=valid_time,
+        txn_from_date_str=txn_from_date,
+        txn_from_time_str=txn_from_time,
+        txn_to_date_str=txn_to_date,
+        txn_to_time_str=txn_to_time,
     )
 
     if not results:
@@ -158,7 +165,13 @@ def run_update_query(db: Optional[List[LabResult]]):
     last_name = input("Last name: ").strip()
     loinc_num = input("LOINC-NUM: ").strip()
 
-    measure_date = input("Measurement date (dd/mm/yyyy): ").strip()
+    # Measurement date is required
+    measure_date = ""
+    while not measure_date:
+        measure_date = input("Measurement date (dd/mm/yyyy): ").strip()
+        if not measure_date:
+            print("Error: Measurement date is required.")
+
     measure_time = prompt_optional("Measurement time (HH:MM) or ENTER for 'last in that day': ")
 
     new_value = input("New value: ").strip()
@@ -209,7 +222,13 @@ def run_delete_query(db: Optional[List[LabResult]]):
     last_name = input("Last name: ").strip()
     loinc_num = input("LOINC-NUM: ").strip()
 
-    measure_date = input("Measurement date (dd/mm/yyyy): ").strip()
+    # Measurement date is required
+    measure_date = ""
+    while not measure_date:
+        measure_date = input("Measurement date (dd/mm/yyyy): ").strip()
+        if not measure_date:
+            print("Error: Measurement date is required.")
+
     measure_time = prompt_optional("Measurement time (HH:MM) or ENTER for 'last in that day': ")
 
     print("\n-- Delete transaction time --")
