@@ -3,6 +3,7 @@ from typing import List, Optional
 from database_loader import load_database
 from models import LabResult
 from queries_engine import retrieve_value, retrieve_history, update_value, delete_value
+from loinc_loader import resolve_loinc_input
 
 
 def prompt_optional(prompt: str) -> Optional[str]:
@@ -58,7 +59,14 @@ def run_retrieve_query(db: List[LabResult]):
     print("\n=== Retrieve query ===")
     first_name = input("First name: ").strip()
     last_name = input("Last name: ").strip()
-    loinc_num = input("LOINC-NUM: ").strip()
+
+    # Smart LOINC input - accepts code or test name
+    loinc_input = input("LOINC-NUM or Test name: ").strip()
+    loinc_num = resolve_loinc_input(loinc_input)
+
+    if loinc_num is None:
+        print(f"\nError: Could not find LOINC code for '{loinc_input}'.\n")
+        return
 
     # Measurement date is required
     measure_date = ""
@@ -106,7 +114,14 @@ def run_history_query(db: Optional[List[LabResult]]):
     print("\n=== History query ===")
     first_name = input("First name: ").strip()
     last_name = input("Last name: ").strip()
-    loinc_num = input("LOINC-NUM: ").strip()
+
+    # Smart LOINC input - accepts code or test name
+    loinc_input = input("LOINC-NUM or Test name: ").strip()
+    loinc_num = resolve_loinc_input(loinc_input)
+
+    if loinc_num is None:
+        print(f"\nError: Could not find LOINC code for '{loinc_input}'.\n")
+        return
 
     print("\n-- Valid time (when measurement was taken) --")
     valid_date = prompt_optional("Measurement date (dd/mm/yyyy) or ENTER for all dates: ")
@@ -163,7 +178,14 @@ def run_update_query(db: Optional[List[LabResult]]):
     print("\n=== Update query ===")
     first_name = input("First name: ").strip()
     last_name = input("Last name: ").strip()
-    loinc_num = input("LOINC-NUM: ").strip()
+
+    # Smart LOINC input - accepts code or test name
+    loinc_input = input("LOINC-NUM or Test name: ").strip()
+    loinc_num = resolve_loinc_input(loinc_input)
+
+    if loinc_num is None:
+        print(f"\nError: Could not find LOINC code for '{loinc_input}'.\n")
+        return
 
     # Measurement date is required
     measure_date = ""
@@ -220,7 +242,14 @@ def run_delete_query(db: Optional[List[LabResult]]):
     print("\n=== Delete query ===")
     first_name = input("First name: ").strip()
     last_name = input("Last name: ").strip()
-    loinc_num = input("LOINC-NUM: ").strip()
+
+    # Smart LOINC input - accepts code or test name
+    loinc_input = input("LOINC-NUM or Test name: ").strip()
+    loinc_num = resolve_loinc_input(loinc_input)
+
+    if loinc_num is None:
+        print(f"\nError: Could not find LOINC code for '{loinc_input}'.\n")
+        return
 
     # Measurement date is required
     measure_date = ""
